@@ -27,3 +27,11 @@ New additive files:
 
 A confirmed shared map and per-vehicle AMCL initial poses are still needed for
 full navigation and gathering tests. Build with `catkin_make` in this directory.
+
+## Automatic Wi-Fi preparation
+
+Run `sudo scripts/install_ros_network.sh` once per machine. It disables Wi-Fi
+power saving now and on NetworkManager reconnection. Then start this experiment
+with `./start_worm_robot.sh robot_name:=robot_1 run_amcl:=false`; the wrapper
+verifies power saving is off before launching ROS. The root helper accepts no
+arguments and has a restricted sudo rule. No network restart is performed.
