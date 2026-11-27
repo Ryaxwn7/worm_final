@@ -1,0 +1,14 @@
+<launch>
+  <!--打开节点wheeltec_robot，初始化串口等操作-->
+
+  <arg name="use_witmotion_imu" default="true"/>
+  <arg name="witmotion_port"    default="/dev/ttyUSB0"/> <!-- 外置IMU串口设备名，注意不要与下位机 /dev/wheeltec_controller 冲突 -->
+ 
+  <!-- 外置WitMotion协议IMU节点（my_minimal_nodes包）：读取串口发布 /imu 话题，坐标系与板载一致(gyro_link) -->
+  <node if="$(arg use_witmotion_imu)" pkg="my_minimal_nodes" type="my_minimal_nodes_node" name="witmotion_imu" output="screen" respawn="true">
+    <param name="serial_port" type="string" value="$(arg witmotion_port)"/>
+    <param name="baud_rate"   type="int"    value="115200"/>
+    <param name="frame_id"    type="string" value="gyro_link"/>
+  </node>
+
+</launch>

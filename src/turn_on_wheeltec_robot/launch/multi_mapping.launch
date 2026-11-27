@@ -1,0 +1,99 @@
+<!--
+  multi_mapping.launch —— 多机 2D 协同建图
+
+  【架构】
+  每台机器人各自跑 gmapping，得到一张以「自己出发点」为原点的局部地图：
+      话题 /robot_N/map   坐标系 robot_N/map
+  再由一台机器人上的 map_merge_node 把所有局部地图按已知初始位姿对齐叠加，
+  发布全局地图：
+      话题 /map           坐标系 map
+
+  【为什么要显式给初始位姿】
+  gmapping 不知道别的机器人在哪，所以每张局部地图的原点都是「自己启动时的位置」。
+  要拼成一张图，必须告诉系统「robot_1 的地图原点在全局 map 的哪个位置」。
+  这就是下面 map -> robot_N/map 这条静态 TF 的作用，参数就是各机器人的初始 x/y/yaw。
+  如果多台机器人背靠背放在同一房间、彼此很近，也可以都填 0；
+  大场地建议实测填写，否则合并后各机器人的地图会整体错位。
+
+  【每台机器人上的启动命令】
+    机器人1：
+      roslaunch turn_on_wheeltec_robot multi_mapping.launch \
+        robot_name:=robot_1 init_x:=0.0 init_y:=0.0 init_yaw:=0.0 \
+        robot_names:=robot_1,robot_2 run_map_merge:=true
+    机器人2：
+      roslaunch turn_on_wheeltec_robot multi_mapping.launch \
+        robot_name:=robot_2 init_x:=2.0 init_y:=0.5 init_yaw:=1.57 \
+        robot_names:=robot_1,robot_2 run_map_merge:=false
+
+  【RViz】
+  任意一台机器人的机器上：
+    export ROS_MASTER_URI=<master IP>:11311
+    rosrun rviz rviz
+  Fixed Frame 选 map，就能看到合并后的全局地图和各机器人的位置。
+  建图完成后保存全局地图：
+    rosrun map_server map_saver -f ~/my_multi_map
+
+  【注意】
+  - 所有机器人必须在同一个 ROS master 上（export ROS_MASTER_URI 指向同一台）。
+  - 每台机器人的串口别名保持一致（都用 /dev/wheeltec_lidar 等），代码不用改。
+  - enable_urdf 固定为 false：多台 robot_state_publisher 会发布同名
+    base_link->轮子 的 TF，造成冲突。
+  - map_merge 只需要一台机器人跑（run_map_merge:=true），否则多节点抢着发 /map。
+-->
+<launch>
+  <!-- ============ 本机身份 ============ -->
+  <arg name="robot_name"   default="robot_1"/>  <!-- 本机名字 -->
+  <arg name="init_x"       default="0.0"/>       <!-- 本机在全局 map 中的初始 x(米) -->
+  <arg name="init_y"       default="0.0"/>       <!-- 本机在全局 map 中的初始 y(米) -->
+  <arg name="init_yaw"     default="0.0"/>       <!-- 本机在全局 map 中的初始朝向(弧度) -->
+
+  <!-- ============ 硬件与车型 ============ -->
+  <arg name="car_mode"          default="mini_mec"/>
+  <arg name="mapping_mode"      default="gmapping"/>
+  <arg name="lidar_port"        default="/dev/wheeltec_lidar"/>
+  <arg name="controller_port"   default="/dev/wheeltec_controller"/>
+  <arg name="witmotion_port"    default="/dev/witmotion_imu"/>
+  <arg name="use_witmotion_imu" default="true"/>
+
+  <!-- ============ 地图合并 ============ -->
+  <arg name="run_map_merge"  default="false"/>     <!-- 只有一台机器人设为 true -->
+  <arg name="robot_names"    default="robot_1,robot_2,robot_3,robot_4,rpbot_5,robot_6"/>  <!-- 所有机器人名字，逗号分隔 -->
+  <arg name="merge_rate"     default="1.0"/>      <!-- 合并地图发布频率 Hz，低一点省带宽 -->
+
+  <!-- 派生量：命名空间与 TF 前缀。多机只需改 robot_name，其余自动 -->
+  <arg name="ns"        value="/$(arg robot_name)"/>
+  <arg name="tf_prefix" value="$(arg robot_name)/"/>
+
+  <!-- ============ 本机建图 ============ -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/mapping.launch">
+    <arg name="mapping_mode"      value="$(arg mapping_mode)"/>
+    <arg name="car_mode"          value="$(arg car_mode)"/>
+    <arg name="lidar_port"        value="$(arg lidar_port)"/>
+    <arg name="controller_port"   value="$(arg controller_port)"/>
+    <arg name="witmotion_port"    value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+
+    <!-- 多机三件套：命名空间 / TF前缀 / 独立地图帧 -->
+    <arg name="robot_name" value="$(arg robot_name)"/>
+    <arg name="ns"         value="$(arg ns)"/>
+    <arg name="tf_prefix"  value="$(arg tf_prefix)"/>
+    <arg name="map_frame"  value="map"/>
+
+    <!-- 多机必须关闭 URDF 可视化，否则 TF 冲突 -->
+    <arg name="enable_urdf" default="false"/>
+  </include>
+
+  <!-- ============ 把本机局部地图坐标系挂到全局 map 下 ============
+       map -> robot_N/map 就是本机的初始位姿。map_merge 靠这条 TF 完成对齐。 -->
+  <node pkg="tf" type="static_transform_publisher" name="map_to_$(arg robot_name)_map_tf"
+        args="$(arg init_x) $(arg init_y) 0 0 0 $(arg init_yaw) map $(arg tf_prefix)map 100" />
+
+  <!-- ============ 地图合并节点（只跑一台） ============ -->
+  <group if="$(eval run_map_merge == 'true')">
+    <include file="$(find turn_on_wheeltec_robot)/launch/map_merge.launch">
+      <arg name="robot_names"  value="$(arg robot_names)"/>
+      <arg name="world_frame"  value="map"/>
+      <arg name="publish_rate" value="$(arg merge_rate)"/>
+    </include>
+  </group>
+</launch>
