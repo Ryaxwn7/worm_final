@@ -10,6 +10,12 @@ install -o root -g root -m 0755 "$ROOT_DIR/integration/network/worm-network-prep
 sudoers_tmp="$(mktemp)"
 trap 'unlink "$sudoers_tmp"' EXIT
 printf '%%sudo ALL=(root) NOPASSWD: /usr/local/sbin/worm-network-prepare ""\n' > "$sudoers_tmp"
+# Some vehicle images authorize wheeltec individually; it is not in group sudo.
+network_user="${SUDO_USER:-root}"
+if [[ "$network_user" != root ]]; then
+  [[ "$network_user" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo 'Invalid invoking user' >&2; exit 2; }
+  printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/worm-network-prepare ""\n' "$network_user" >> "$sudoers_tmp"
+fi
 visudo -cf "$sudoers_tmp"
 install -o root -g root -m 0440 "$sudoers_tmp" /etc/sudoers.d/worm-network
 if [[ -d /etc/NetworkManager ]]; then

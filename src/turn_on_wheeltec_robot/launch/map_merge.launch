@@ -18,7 +18,7 @@
 
   <node pkg="multi_robot_utils" type="map_merge_node.py" name="map_merge_node"
         output="screen" respawn="true">
-    <param name="robot_names" subst_value="true">$(arg robot_names)</param>
+    <rosparam param="robot_names" subst_value="true">[$(arg robot_names)]</rosparam>
     <param name="world_frame" value="$(arg world_frame)"/>
     <param name="publish_rate" value="$(arg publish_rate)"/>
     <param name="resolution" value="$(arg resolution)"/>

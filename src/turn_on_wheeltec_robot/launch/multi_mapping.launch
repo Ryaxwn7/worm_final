@@ -89,7 +89,7 @@
         args="$(arg init_x) $(arg init_y) 0 0 0 $(arg init_yaw) map $(arg tf_prefix)map 100" />
 
   <!-- ============ 地图合并节点（只跑一台） ============ -->
-  <group if="$(eval run_map_merge == 'true')">
+  <group if="$(arg run_map_merge)">
     <include file="$(find turn_on_wheeltec_robot)/launch/map_merge.launch">
       <arg name="robot_names"  value="$(arg robot_names)"/>
       <arg name="world_frame"  value="map"/>

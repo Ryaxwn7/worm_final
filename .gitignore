@@ -20,3 +20,6 @@ __pycache__/
 
 # Terminal recording artifact
 /src/wheeltec_robot_rc/typescript
+
+# Per-deployment rollback copies
+*.backup_*

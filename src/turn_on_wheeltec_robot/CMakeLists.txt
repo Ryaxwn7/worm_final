@@ -40,6 +40,7 @@ target_link_libraries(wheeltec_robot_node ${catkin_LIBRARIES})
 
 # Python 节点安装(多机导航的初始位姿下发等)
 catkin_install_python(PROGRAMS
+  scripts/amcl_periodic_scan.py
   scripts/pub_initial_pose.py
   scripts/node_ping.py
   scripts/send_mark.py
