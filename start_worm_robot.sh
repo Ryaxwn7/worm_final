@@ -4,7 +4,7 @@ set -eo pipefail
 WS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 "$WS/integration/network/prepare_ros_network.sh"
 source "$WS/devel/setup.bash"
-export ROS_MASTER_URI="${ROS_MASTER_URI:-http://192.168.1.104:11311}"
+export ROS_MASTER_URI="${ROS_MASTER_URI:-http://192.168.1.100:11311}"
 if [[ -z "${ROS_IP:-}" ]]; then
   ROS_IP="$(python - <<'PY'
 import os, socket
