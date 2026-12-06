@@ -21,10 +21,10 @@
     <param name="gyro_frame_id"      type="string" value="$(arg tf_prefix)gyro_link"/> 
 
     <!-- 里程计修正参数，对来自运动底盘的速度信息进行手动修正 -->
-    <param name="odom_x_scale"      type="double" value="1.0"/>
-    <param name="odom_y_scale"      type="double" value="1.0"/>
-    <param name="odom_z_scale_positive"      type="double" value="1.0"/>
-    <param name="odom_z_scale_negative"      type="double" value="1.0"/>
+    <param name="odom_x_scale"      type="double" value="0.978"/>
+    <param name="odom_y_scale"      type="double" value="0.86"/>
+    <param name="odom_z_scale_positive"      type="double" value="0.723"/>
+    <param name="odom_z_scale_negative"      type="double" value="0.719"/>
 
     <!-- 终端实时状态打印频率(Hz)，SSH调试用：1=每秒1行，0=关闭。内容含速度/里程/电压/对接传感器/机构指令/链路数据率 -->
     <param name="status_print_hz"   type="double" value="0.0"/>
