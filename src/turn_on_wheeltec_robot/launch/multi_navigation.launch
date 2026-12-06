@@ -1,0 +1,111 @@
+<!--
+  multi_navigation.launch —— 多机协同导航（人工在 RViz 里依次给不同机器人下发目标）
+
+  【架构】
+  全局地图由一台机器人(或 map_server)发布到 /map，各机器人的 amcl 都订阅这一张地图，
+  各自在自己命名空间下做定位与路径规划：
+      地图        /map                        坐标系 map（共享，不加前缀）
+      定位        /robot_N/amcl_pose
+      目标        /robot_N/move_base_simple_goal
+      TF 链      map -> robot_N/odom_combined -> robot_N/base_footprint -> robot_N/laser
+  因为 odom/base 帧都带机器人前缀，各机器人发布的 map->odom TF 互不冲突。
+
+  【每台机器人上的启动命令】
+    机器人1（同时充当地图服务器）：
+      roslaunch turn_on_wheeltec_robot multi_navigation.launch \
+        robot_name:=robot_1 robot_names:=robot_1,robot_2 \
+        map_file:=$HOME/my_multi_map.yaml \
+        initial_pose_x:=0.0 initial_pose_y:=0.0 initial_pose_yaw:=0.0 \
+        start_map_server:=true start_goal_relay:=true
+    机器人2：
+      roslaunch turn_on_wheeltec_robot multi_navigation.launch \
+        robot_name:=robot_2 robot_names:=robot_1,robot_2 \
+        map_file:=$HOME/my_multi_map.yaml \
+        initial_pose_x:=2.0 initial_pose_y:=0.5 initial_pose_yaw:=1.57 \
+        start_map_server:=false
+
+  【在 RViz 里依次给不同机器人下目标】
+    1. Fixed Frame 选 map
+    2. 选中 "2D Nav Goal" 工具，把它的 Topic 改成 /goal_command
+    3. 选择要下发的机器人（只发一次，之后可以连续点）：
+         rostopic pub /goal_target std_msgs/String "robot_2"
+    4. 在地图上点击目标点 -> 目标会发给 robot_2
+    5. 要换机器人：
+         rostopic pub /goal_target std_msgs/String "robot_1"
+    6. 取消选择：
+         rostopic pub /goal_target std_msgs/String ""
+
+  【为什么不用直接点 /robot_N/move_base_simple_goal】
+  RViz 的目标工具一次只绑一个话题，反复改 Topic 很麻烦。
+  用 goal_relay 中转后，只改 /goal_target 一个话题即可，RViz 配置一次到位。
+
+  【注意】
+  - initial_pose_* 必须是各机器人在同一张全局地图里的真实位姿，否则 AMCL 会收敛到错误位置。
+  - map_server 只由一台机器人发布（start_map_server:=true），否则多节点抢 /map 话题。
+  - goal_relay 也只需一台跑（start_goal_relay:=true），因为 /goal_command 和 /goal_target
+    都是全局话题，任意一台转发都能送达所有机器人。
+-->
+<launch>
+  <!-- ============ 本机身份 ============ -->
+  <arg name="robot_name" default="robot_1"/>
+
+  <!-- ============ 初始位姿（在全局 map 中的真实位姿） ============ -->
+  <arg name="initial_pose_x"   default="0.0"/>
+  <arg name="initial_pose_y"   default="0.0"/>
+  <arg name="initial_pose_yaw" default="0.0"/>
+
+  <!-- ============ 硬件与车型 ============ -->
+  <arg name="car_mode"          default="mini_mec"/>
+  <arg name="lidar_port"        default="/dev/wheeltec_lidar"/>
+  <arg name="controller_port"   default="/dev/wheeltec_controller"/>
+  <arg name="witmotion_port"    default="/dev/witmotion_imu"/>
+  <arg name="use_witmotion_imu" default="true"/>
+
+  <!-- ============ 地图与集群 ============ -->
+  <arg name="map_file"         default="$(find turn_on_wheeltec_robot)/map/WHEELTEC.yaml"/>
+  <arg name="robot_names"      default="robot_1"/> <!-- 所有机器人名字，逗号分隔 -->
+  <arg name="start_map_server" default="true"/>    <!-- 只有一台设为 true -->
+  <arg name="start_goal_relay" default="true"/>    <!-- 只有一台设为 true -->
+  <arg name="relay_repeat"     default="false"/>   <!-- 目标自动重发，抗 move_base 丢单 -->
+
+  <!-- 派生量 -->
+  <arg name="ns"        value="/$(arg robot_name)"/>
+  <arg name="tf_prefix" value="$(arg robot_name)/"/>
+
+  <!-- ============ 本机导航栈 ============ -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/navigation.launch">
+    <arg name="robot_name" value="$(arg robot_name)"/>
+    <arg name="ns"         value="$(arg ns)"/>
+    <arg name="tf_prefix"  value="$(arg tf_prefix)"/>
+
+    <arg name="car_mode"          value="$(arg car_mode)"/>
+    <arg name="lidar_port"        value="$(arg lidar_port)"/>
+    <arg name="controller_port"   value="$(arg controller_port)"/>
+    <arg name="witmotion_port"    value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+
+    <arg name="map_file"   value="$(arg map_file)"/>
+    <arg name="map_topic"  value="/map"/>
+    <arg name="global_frame" value="map"/>
+
+    <arg name="initial_pose_x"   value="$(arg initial_pose_x)"/>
+    <arg name="initial_pose_y"   value="$(arg initial_pose_y)"/>
+    <arg name="initial_pose_yaw" value="$(arg initial_pose_yaw)"/>
+
+    <arg name="start_map_server" value="$(arg start_map_server)"/>
+    <arg name="enable_urdf"      value="false"/>
+  </include>
+
+  <!-- ============ 人工目标点中转（只跑一台） ============ -->
+  <group if="$(eval start_goal_relay == 'true')">
+    <node pkg="multi_robot_utils" type="goal_relay.py" name="goal_relay"
+          output="screen" respawn="true">
+      <param name="robot_names" subst_value="true">$(arg robot_names)</param>
+      <param name="world_frame" value="map"/>
+      <param name="listen_topic" value="/goal_command"/>
+      <param name="target_topic" value="/goal_target"/>
+      <param name="auto_repeat" value="$(arg relay_repeat)"/>
+      <param name="keep_rate" value="1.0"/>
+    </node>
+  </group>
+</launch>

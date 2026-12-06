@@ -1,0 +1,128 @@
+
+<launch>
+  <arg name="mapping_mode"  default="gmapping" doc="opt: gmapping,hector,cartographer,karto"/>
+
+  <!-- 是否在建图时开启导航 默认不开启 仅在rrt自主建图时同时进行-->
+  <arg name="navigation" default="false"/>
+  <arg name="odom_frame_id"  default="odom_combined"/>
+
+  <!-- ================= 多机隔离参数 =================
+       robot_name : 机器人名字。单机留空("")；多机填 robot_1 / robot_2
+       ns         : 话题命名空间。单机 "/"(根)；多机 "/robot_1"
+       tf_prefix  : TF 坐标系前缀。单机 ""；多机 "robot_1/"
+       map_frame  : 本机器人地图坐标系裸名。单机留空(即 map)；多机填 map(即 robot_1/map) -->
+  <arg name="robot_name" default=""/>
+  <arg name="ns"         default="/"/>
+  <arg name="tf_prefix"  default=""/>
+  <arg name="map_frame"  default=""/>
+
+  <arg name="car_mode" default="mini_mec"/>
+  <arg name="lidar_port" default="/dev/wheeltec_lidar"/>
+  <arg name="controller_port" default="/dev/wheeltec_controller"/>
+  <arg name="witmotion_port" default="/dev/witmotion_imu"/>
+  <arg name="use_witmotion_imu" default="true"/>
+  <!-- 多机时必须 false：多台 robot_state_publisher 会发布同名 base_link->轮子 TF 造成冲突 -->
+  <arg name="enable_urdf" default="true"/>
+
+  <!-- 所有节点放进命名空间，实现 /robot_N/scan、/robot_N/odom、/robot_N/cmd_vel 等话题隔离 -->
+  <group ns="$(arg ns)">
+
+  <!-- turn on lidar开启雷达  -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/wheeltec_lidar.launch">
+    <arg name="tf_prefix" value="$(arg tf_prefix)"/>
+    <arg name="lidar_port" value="$(arg lidar_port)"/>
+  </include>
+
+  <!-- 开启gmapping建图算法  -->
+  <group if="$(eval mapping_mode == 'gmapping')">
+  <include file="$(find turn_on_wheeltec_robot)/launch/include/algorithm_gmapping.launch">
+    <arg name="tf_prefix" value="$(arg tf_prefix)"/>
+    <arg name="map_frame" value="$(arg map_frame)"/>
+  </include>
+  <!-- 开启机器人底层相关节点  -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/turn_on_wheeltec_robot.launch">
+    <arg name="navigation" value="$(arg navigation)"/>
+    <arg name="is_cartographer" value="false"/>
+    <arg name="odom_frame_id"   value="$(arg odom_frame_id)"/>
+    <arg name="robot_name"      value="$(arg robot_name)"/>
+    <arg name="ns"              value="$(arg ns)"/>
+    <arg name="tf_prefix"       value="$(arg tf_prefix)"/>
+    <arg name="car_mode"        value="$(arg car_mode)"/>
+    <arg name="lidar_port"      value="$(arg lidar_port)"/>
+    <arg name="controller_port" value="$(arg controller_port)"/>
+    <arg name="witmotion_port"  value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+    <arg name="enable_urdf"     value="$(arg enable_urdf)"/>
+    <!-- 建图阶段的 move_base 用本机器人自己的地图帧与地图话题 -->
+    <arg name="global_frame"     value="$(arg tf_prefix)$(arg map_frame)"/>
+    <arg name="map_topic"        value="map"/>
+  </include>
+  </group>
+
+  <!-- 开启hector建图算法  -->
+  <group if="$(eval mapping_mode == 'hector')">
+  <include file="$(find turn_on_wheeltec_robot)/launch/include/algorithm_hector.launch" />
+  <!-- 开启机器人底层相关节点  -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/turn_on_wheeltec_robot.launch">
+    <arg name="navigation" value="$(arg navigation)"/>
+    <arg name="is_cartographer" value="false"/>
+    <arg name="odom_frame_id"   value="$(arg odom_frame_id)"/>
+    <arg name="robot_name"      value="$(arg robot_name)"/>
+    <arg name="ns"              value="$(arg ns)"/>
+    <arg name="tf_prefix"       value="$(arg tf_prefix)"/>
+    <arg name="car_mode"        value="$(arg car_mode)"/>
+    <arg name="lidar_port"      value="$(arg lidar_port)"/>
+    <arg name="controller_port" value="$(arg controller_port)"/>
+    <arg name="witmotion_port"  value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+    <arg name="enable_urdf"     value="$(arg enable_urdf)"/>
+    <arg name="global_frame"     value="$(arg tf_prefix)$(arg map_frame)"/>
+    <arg name="map_topic"        value="map"/>
+  </include>
+  </group>
+
+   <!-- 开启karto建图算法  -->
+  <group if="$(eval mapping_mode == 'karto')">
+  <include file="$(find turn_on_wheeltec_robot)/launch/include/algorithm_karto.launch" />
+  <!-- 开启机器人底层相关节点  -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/turn_on_wheeltec_robot.launch">
+    <arg name="navigation" value="$(arg navigation)"/>
+    <arg name="is_cartographer" value="false"/>
+    <arg name="odom_frame_id"   value="$(arg odom_frame_id)"/>
+    <arg name="robot_name"      value="$(arg robot_name)"/>
+    <arg name="ns"              value="$(arg ns)"/>
+    <arg name="tf_prefix"       value="$(arg tf_prefix)"/>
+    <arg name="car_mode"        value="$(arg car_mode)"/>
+    <arg name="lidar_port"      value="$(arg lidar_port)"/>
+    <arg name="controller_port" value="$(arg controller_port)"/>
+    <arg name="witmotion_port"  value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+    <arg name="enable_urdf"     value="$(arg enable_urdf)"/>
+    <arg name="global_frame"     value="$(arg tf_prefix)$(arg map_frame)"/>
+    <arg name="map_topic"        value="map"/>
+  </include>
+  </group>
+
+   <!-- 开启cartographer建图算法  -->
+  <group if="$(eval mapping_mode == 'cartographer')">
+  <!--这个功能包的路径是：/opt/ros/melodic/share/cartographer_ros-->
+  <include file="$(find cartographer_ros)/launch/revo_lds.launch" />
+  <!-- 开启机器人底层相关节点  -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/turn_on_wheeltec_robot.launch">
+    <arg name="navigation" value="$(arg navigation)"/>
+    <arg name="is_cartographer" value="true"/>
+    <arg name="odom_frame_id"   value="$(arg odom_frame_id)"/>
+    <arg name="robot_name"      value="$(arg robot_name)"/>
+    <arg name="ns"              value="$(arg ns)"/>
+    <arg name="tf_prefix"       value="$(arg tf_prefix)"/>
+    <arg name="car_mode"        value="$(arg car_mode)"/>
+    <arg name="lidar_port"      value="$(arg lidar_port)"/>
+    <arg name="controller_port" value="$(arg controller_port)"/>
+    <arg name="witmotion_port"  value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+    <arg name="enable_urdf"     value="$(arg enable_urdf)"/>
+  </include>
+  </group>
+
+  </group>
+</launch>

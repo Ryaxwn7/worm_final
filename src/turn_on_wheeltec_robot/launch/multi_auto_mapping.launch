@@ -1,0 +1,130 @@
+<!--
+  multi_auto_mapping.launch —— 多机 frontier 自主协同建图
+
+  【架构】
+  每台机器人：gmapping 建自己的局部地图 robot_N/map，并在该地图上跑 move_base。
+  一台机器人：map_merge_node 合并出全局 /map，frontier_explorer 在全局地图上
+  找探索点，按「最近的空闲机器人优先」贪心分配目标。
+
+      gmapping   /robot_N/map          坐标系 robot_N/map   （各机器人自己用）
+      合并地图   /map                  坐标系 map           （全局共享）
+      探索分配   /robot_N/move_base_simple_goal
+      可视化     /frontier_markers     （蓝点=frontier, 绿球=空闲机器人, 橙球=忙碌机器人）
+
+  【为什么这样切分地图】
+  move_base 用的是本机自己的局部地图 robot_N/map（比全局合并地图更及时、分辨率更细）；
+  frontier 分配用全局合并地图（只有全局视角才能避免两台机器人抢同一个点）。
+  两张地图靠 map -> robot_N/map 这条静态 TF 关联，move_base 能自动把全局目标
+  转换到本机地图坐标系。
+
+  【每台机器人上的启动命令】
+    机器人1：
+      roslaunch turn_on_wheeltec_robot multi_auto_mapping.launch \
+        robot_name:=robot_1 init_x:=0.0 init_y:=0.0 init_yaw:=0.0 \
+        robot_names:=robot_1,robot_2 run_map_merge:=true run_frontier_explorer:=true
+    机器人2：
+      roslaunch turn_on_wheeltec_robot multi_auto_mapping.launch \
+        robot_name:=robot_2 init_x:=2.0 init_y:=0.5 init_yaw:=1.57 \
+        robot_names:=robot_1,robot_2 run_map_merge:=false run_frontier_explorer:=false
+
+  【RViz 观察】
+    1. 加一个 Map 显示器，Topic 选 /map（全局合并地图）
+    2. 加一个 MarkerArray 显示器，Topic 选 /frontier_markers
+    3. 各机器人的局部地图用 Map 显示器，Topic 选 /robot_N/map
+    4. 想看激光/机器人：加 LaserScan，Topic 选 /robot_N/scan
+
+  【调参提示】
+    - 机器人跑得太散/太近：调 min_frontier_dist（默认 0.8m）
+    - 分配太慢：调 assign_period（默认 1.0s）
+    - frontier 点太碎：调 cluster_resolution 增大（默认 0.4m）或 min_cluster_size
+    - 机器人反复去够不着的点：调 blacklist_time 增大（默认 30s）
+    - 想更激进地探索远处：调 max_frontier_dist 增大（默认 15m）
+
+  【注意】
+  - 需要 apt install python-scipy（连通域聚类），缺了会退化为不分配目标并打印警告。
+  - 通信压力：merge_rate 默认 1.0Hz，assign_period 默认 1.0s，
+    机器人再多时也不会像 RRT 那样产生大量采样点通信。
+-->
+<launch>
+  <!-- ============ 本机身份 ============ -->
+  <arg name="robot_name" default="robot_1"/>
+  <arg name="init_x"     default="0.0"/>
+  <arg name="init_y"     default="0.0"/>
+  <arg name="init_yaw"   default="0.0"/>
+
+  <!-- ============ 硬件与车型 ============ -->
+  <arg name="car_mode"          default="mini_mec"/>
+  <arg name="mapping_mode"      default="gmapping"/>
+  <arg name="lidar_port"        default="/dev/wheeltec_lidar"/>
+  <arg name="controller_port"   default="/dev/wheeltec_controller"/>
+  <arg name="witmotion_port"    default="/dev/witmotion_imu"/>
+  <arg name="use_witmotion_imu" default="true"/>
+
+  <!-- ============ 集群角色 ============ -->
+  <arg name="robot_names"            default="robot_1"/> <!-- 所有机器人名字，逗号分隔 -->
+  <arg name="run_map_merge"          default="true"/>    <!-- 只有一台设为 true -->
+  <arg name="run_frontier_explorer"  default="true"/>    <!-- 只有一台设为 true -->
+
+  <!-- ============ 探索参数 ============ -->
+  <arg name="merge_rate"       default="1.0"/>
+  <arg name="assign_period"    default="1.0"/>
+  <arg name="cluster_res"      default="0.4"/>
+  <arg name="min_cluster_size" default="4"/>
+  <arg name="min_frontier_dist" default="0.8"/>
+  <arg name="max_frontier_dist" default="15.0"/>
+  <arg name="blacklist_time"   default="30.0"/>
+  <arg name="publish_markers"  default="true"/>
+
+  <!-- 派生量 -->
+  <arg name="ns"        value="/$(arg robot_name)"/>
+  <arg name="tf_prefix" value="$(arg robot_name)/"/>
+
+  <!-- ============ 本机：建图 + 在自己地图上导航 ============ -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/mapping.launch">
+    <arg name="mapping_mode"      value="$(arg mapping_mode)"/>
+    <arg name="car_mode"          value="$(arg car_mode)"/>
+    <arg name="lidar_port"        value="$(arg lidar_port)"/>
+    <arg name="controller_port"   value="$(arg controller_port)"/>
+    <arg name="witmotion_port"    value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+
+    <arg name="robot_name" value="$(arg robot_name)"/>
+    <arg name="ns"         value="$(arg ns)"/>
+    <arg name="tf_prefix"  value="$(arg tf_prefix)"/>
+    <arg name="map_frame"  value="map"/>
+    <arg name="enable_urdf" default="false"/>
+
+    <!-- 自主建图必须同时开导航，否则机器人不会自己走 -->
+    <arg name="navigation" value="true"/>
+  </include>
+
+  <!-- ============ 局部地图坐标系挂到全局 map ============ -->
+  <node pkg="tf" type="static_transform_publisher" name="map_to_$(arg robot_name)_map_tf"
+        args="$(arg init_x) $(arg init_y) 0 0 0 $(arg init_yaw) map $(arg tf_prefix)map 100" />
+
+  <!-- ============ 全局地图合并（只跑一台） ============ -->
+  <group if="$(eval run_map_merge == 'true')">
+    <include file="$(find turn_on_wheeltec_robot)/launch/map_merge.launch">
+      <arg name="robot_names"  value="$(arg robot_names)"/>
+      <arg name="world_frame"  value="map"/>
+      <arg name="publish_rate" value="$(arg merge_rate)"/>
+    </include>
+  </group>
+
+  <!-- ============ frontier 分配器（只跑一台） ============ -->
+  <group if="$(eval run_frontier_explorer == 'true')">
+    <node pkg="multi_robot_utils" type="frontier_explorer.py" name="frontier_explorer"
+          output="screen" respawn="true">
+      <param name="robot_names" subst_value="true">$(arg robot_names)</param>
+      <param name="world_frame" value="map"/>
+      <param name="map_topic" value="/map"/>
+      <param name="cluster_resolution" value="$(arg cluster_res)"/>
+      <param name="min_cluster_size" value="$(arg min_cluster_size)"/>
+      <param name="min_frontier_dist" value="$(arg min_frontier_dist)"/>
+      <param name="max_frontier_dist" value="$(arg max_frontier_dist)"/>
+      <param name="blacklist_time" value="$(arg blacklist_time)"/>
+      <param name="assign_period" value="$(arg assign_period)"/>
+      <param name="publish_markers" value="$(arg publish_markers)"/>
+    </node>
+  </group>
+</launch>
