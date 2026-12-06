@@ -1,0 +1,22 @@
+<launch>
+  <!--
+    键盘遥控。
+    target_robot : 指定遥控哪台机器人。
+                   留空("")  = 发给 /cmd_vel（单机，根命名空间）
+                   填 robot_2 = 发给 /robot_2/cmd_vel（多机）
+                   多机时每台机器人都要填自己的名字。
+    注意：原实现把 cmd_vel 硬编码重映射到 /cmd_vel，多机时底盘订阅的是
+    /robot_N/cmd_vel，指令送不到。这里改为可配置。
+  -->
+  <arg name="target_robot" default="robot_3"/>
+  <group if="$(eval target_robot == '')">
+    <node pkg="wheeltec_robot_rc" type="turtlebot_teleop_key.py" name="turtlebot_teleop_keyboard" output="screen">
+      <remap from="turtlebot_teleop_keyboard/cmd_vel" to="/cmd_vel"/>
+    </node>
+  </group>
+  <group unless="$(eval target_robot == '')">
+    <node pkg="wheeltec_robot_rc" type="turtlebot_teleop_key.py" name="turtlebot_teleop_keyboard" output="screen">
+      <remap from="turtlebot_teleop_keyboard/cmd_vel" to="/$(arg target_robot)/cmd_vel"/>
+    </node>
+  </group>
+</launch>

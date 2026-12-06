@@ -1,0 +1,27 @@
+# Generated catkin workspaces and runtime output
+/build/
+/devel/
+/install/
+/log/
+/logs/
+.catkin_tools/
+.ros/
+
+# Recorded data and editor caches
+*.bag
+*.bag.active
+*.db3
+*.log
+__pycache__/
+*.pyc
+*~
+.swp
+.DS_Store
+
+# Terminal recording artifact
+/src/wheeltec_robot_rc/typescript
+
+# Per-deployment rollback copies
+*.backup_*
+
+/.catkin_workspace

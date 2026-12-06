@@ -1,0 +1,16 @@
+<!--
+  【已废弃，请改用 multi_auto_mapping.launch】
+  旧的 RRT 自主建图方案，依赖外部 rrt_exploration 包（未包含在 code1003 里）。
+  保留仅为兼容旧的命令习惯。多机自主建图请用：
+      roslaunch turn_on_wheeltec_robot multi_auto_mapping.launch ...
+  新的 frontier_explorer 不做 RRT 采样与机器人间通信协商，计算量只与地图栅格数线性相关。
+-->
+<launch>
+
+<include file="$(find turn_on_wheeltec_robot)/launch/simple.launch" />
+<!-- 开启建图的同时也开启导航 -->
+<include file="$(find turn_on_wheeltec_robot)/launch/mapping.launch" >
+  <arg name="navigation"  value="true"/>
+</include>
+
+</launch>
