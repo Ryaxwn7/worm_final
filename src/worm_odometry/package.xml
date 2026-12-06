@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>worm_odometry</name><version>0.1.0</version>
+  <description>Fresh WitMotion data and planar mecanum odometry integration.</description>
+  <maintainer email="robotics@example.com">Worm robotics</maintainer><license>BSD</license>
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>rospy</depend><depend>sensor_msgs</depend><depend>nav_msgs</depend>
+  <depend>geometry_msgs</depend><depend>std_msgs</depend><depend>std_srvs</depend><depend>diagnostic_msgs</depend>
+  <exec_depend>robot_localization</exec_depend><exec_depend>python-serial</exec_depend>
+  <test_depend>rostest</test_depend>
+</package>
