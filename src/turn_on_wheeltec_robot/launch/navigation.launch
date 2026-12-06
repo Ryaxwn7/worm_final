@@ -1,0 +1,76 @@
+
+<launch>
+  <!-- ================= 多机导航参数 =================
+       robot_name : 机器人名字。单机留空("")；多机填 robot_1 / robot_2
+       ns         : 话题命名空间。单机 "/"(根)；多机 "/robot_1"
+       tf_prefix  : TF 坐标系前缀。单机 ""；多机 "robot_1/"
+       map_file   : 导航用地图文件。多机导航时填合并保存出来的地图 -->
+  <arg name="robot_name" default=""/>
+  <arg name="ns"         default="/"/>
+  <arg name="tf_prefix"  default=""/>
+
+  <arg name="car_mode" default="mini_mec"/>
+  <arg name="lidar_port" default="/dev/wheeltec_lidar"/>
+  <arg name="controller_port" default="/dev/wheeltec_controller"/>
+  <arg name="witmotion_port" default="/dev/witmotion_imu"/>
+  <arg name="use_witmotion_imu" default="true"/>
+  <arg name="enable_urdf" default="true"/>
+
+  <arg name="map_file" default="$(find turn_on_wheeltec_robot)/map/WHEELTEC.yaml"/>
+  <!-- 多机导航时所有机器人订阅同一张合并地图 /map -->
+  <arg name="map_topic" default="/map"/>
+  <!-- 全局地图坐标系不加前缀，各机器人共享 -->
+  <arg name="global_frame" default="map"/>
+  <!-- 本机器人初始位姿(米/弧度)，多机各机器人从不同位置启动时用 -->
+  <arg name="initial_pose_x" default="0.0"/>
+  <arg name="initial_pose_y" default="0.0"/>
+  <arg name="initial_pose_yaw" default="0.0"/>
+  <!-- 只让一台机器人跑 map_server 发布 /map，其余机器人不重复发布 -->
+  <arg name="start_map_server" default="true"/>
+
+  <group ns="$(arg ns)">
+
+  <!-- 开启机器人底层相关节点 同时开启导航功能-->
+  <include file="$(find turn_on_wheeltec_robot)/launch/turn_on_wheeltec_robot.launch">
+    <arg name="navigation"  default="true"/>
+    <arg name="robot_name"      value="$(arg robot_name)"/>
+    <arg name="ns"              value="$(arg ns)"/>
+    <arg name="tf_prefix"       value="$(arg tf_prefix)"/>
+    <arg name="car_mode"        value="$(arg car_mode)"/>
+    <arg name="lidar_port"      value="$(arg lidar_port)"/>
+    <arg name="controller_port" value="$(arg controller_port)"/>
+    <arg name="witmotion_port"  value="$(arg witmotion_port)"/>
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)"/>
+    <arg name="enable_urdf"     value="$(arg enable_urdf)"/>
+    <arg name="global_frame"    value="$(arg global_frame)"/>
+    <arg name="map_topic"       value="$(arg map_topic)"/>
+  </include>
+  <!-- turn on lidar开启雷达  -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/wheeltec_lidar.launch">
+    <arg name="tf_prefix" value="$(arg tf_prefix)"/>
+    <arg name="lidar_port" value="$(arg lidar_port)"/>
+  </include>
+
+  <!-- 设置需要用于导航的地图。多机时只由一台机器人发布，避免多节点抢同一个 /map 话题 -->
+  <node if="$(arg start_map_server)" name="map_server_for_test" pkg="map_server" type="map_server" args="$(arg map_file)">
+  </node>
+
+  <!-- 开启用于导航的自适应蒙特卡洛定位amcl。多机时各 amcl 共享全局 map 帧，
+       但 odom/base 帧带机器人前缀，因此各自的 map->odom TF 互不冲突 -->
+  <include file="$(find turn_on_wheeltec_robot)/launch/include/amcl.launch">
+    <arg name="use_map_topic" value="true"/>
+    <arg name="tf_prefix" value="$(arg tf_prefix)"/>
+    <arg name="map_topic" value="$(arg map_topic)"/>
+    <arg name="global_frame_id" value="$(arg global_frame)"/>
+  </include>
+
+  <!-- 启动时下发一次初始位姿，避免各机器人都从(0,0,0)开始导致 AMCL 收敛到错误位置 -->
+  <node pkg="turn_on_wheeltec_robot" type="pub_initial_pose.py" name="pub_initial_pose" output="screen">
+    <param name="x" value="$(arg initial_pose_x)"/>
+    <param name="y" value="$(arg initial_pose_y)"/>
+    <param name="yaw" value="$(arg initial_pose_yaw)"/>
+    <param name="frame_id" value="$(arg global_frame)"/>
+  </node>
+
+  </group>
+</launch>

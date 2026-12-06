@@ -1,0 +1,55 @@
+<launch>
+
+  <!-- Arguments参数 -->
+  <arg name="car_mode"  default="" />
+  <!-- TF前缀：单机留空，多机填 robot_1/ -->
+  <arg name="tf_prefix"  default=""/>
+  <!-- 全局地图坐标系：多机导航统一用全局 map(不加前缀)，多机建图时可用 robot_1/map -->
+  <arg name="global_frame"  default="map"/>
+  <!-- 机器人本体坐标系裸名，会自动拼 tf_prefix -->
+  <arg name="robot_base_frame"  default="base_footprint"/>
+  <!-- 激光雷达坐标系裸名，会自动拼 tf_prefix -->
+  <arg name="laser_frame"  default="laser"/>
+  <!-- 地图话题：多机导航填 /map 共享合并地图，多机建图填 /robot_1/map 用各自地图 -->
+  <arg name="map_topic"  default="map"/>
+
+  <!-- 导航路径规划公共参数 -->
+  <rosparam file="$(find turn_on_wheeltec_robot)/params_nav_common/move_base_params.yaml"          command="load" ns="move_base"/>
+  <rosparam file="$(find turn_on_wheeltec_robot)/params_nav_common/base_global_planner_param.yaml" command="load" ns="move_base"/>
+
+  <!-- 导航TEB局部路径规划器参数 -->
+  <param name="move_base/base_local_planner"    type="string" value="teb_local_planner/TebLocalPlannerROS"/>
+  <rosparam file="$(find turn_on_wheeltec_robot)/params_nav_common/teb_local_planner_params.yaml"  command="load" ns="move_base"/>
+
+  <!-- 导航代价地图公共参数 -->
+  <rosparam file="$(find turn_on_wheeltec_robot)/params_costmap_common/costmap_common_params.yaml"     command="load" ns="move_base/global_costmap"/>
+  <rosparam file="$(find turn_on_wheeltec_robot)/params_costmap_common/costmap_common_params.yaml"     command="load" ns="move_base/local_costmap"/>
+  <rosparam file="$(find turn_on_wheeltec_robot)/params_costmap_common/local_costmap_params.yaml"      command="load" ns="move_base"/>
+  <rosparam file="$(find turn_on_wheeltec_robot)/params_costmap_common/global_costmap_params.yaml"     command="load" ns="move_base"/>
+
+  <!-- ==== 多机隔离关键：覆盖 yaml 里写死的坐标系和话题 ====
+       yaml 是单机制品，global_frame/robot_base_frame/sensor_frame/map_topic 都写死为 map / base_footprint / laser / map。
+       多机并行时必须按机器人改写，否则多台 move_base 会争抢同一 TF 树与同一份地图话题。 -->
+  <param name="tf_prefix" value="$(eval tf_prefix.rstrip('/'))"/>  
+  <param name="move_base/global_costmap/global_frame"     value="$(arg global_frame)"/>
+  <param name="move_base/local_costmap/global_frame"      value="$(arg global_frame)"/>
+  <param name="move_base/global_costmap/robot_base_frame" value="$(arg robot_base_frame)"/>
+  <param name="move_base/local_costmap/robot_base_frame"  value="$(arg robot_base_frame)"/>
+  <param name="move_base/global_costmap/obstacle_layer/scan/sensor_frame" value="$(arg laser_frame)"/>
+  <param name="move_base/local_costmap/obstacle_layer/scan/sensor_frame"  value="$(arg laser_frame)"/>
+  <param name="move_base/global_costmap/static_layer/map_topic" value="$(arg map_topic)"/>
+  <param name="move_base/local_costmap/static_layer/map_topic"  value="$(arg map_topic)"/>
+  <param name="move_base/TebLocalPlannerROS/map_frame" value="$(arg global_frame)"/>
+  <!-- teb 订阅的里程计话题：默认相对名 odom，在各自命名空间下会自动解析成 /robot_N/odom -->
+  <param name="move_base/TebLocalPlannerROS/odom_topic" value="odom"/>
+  <param name="move_base/DWAPlannerROS/odom_topic"      value="odom"/>
+
+  <!-- 启动导航节点 -->
+  <node pkg="move_base" type="move_base" respawn="false" name="move_base" output="screen">
+    <!-- 导航代价地图与路径规划器对应车型参数 -->
+    <rosparam file="$(find turn_on_wheeltec_robot)/params_costmap_car/param_$(arg car_mode)/teb_local_planner_params.yaml"  command="load"/>
+    <rosparam file="$(find turn_on_wheeltec_robot)/params_costmap_car/param_$(arg car_mode)/costmap_car_params.yaml" command="load" ns="global_costmap" />
+    <rosparam file="$(find turn_on_wheeltec_robot)/params_costmap_car/param_$(arg car_mode)/costmap_car_params.yaml" command="load" ns="local_costmap" />
+  </node>
+
+</launch>

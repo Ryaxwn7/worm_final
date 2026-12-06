@@ -1,0 +1,64 @@
+<launch>
+  <!-- Existing worm hardware and localization, without the vendor move_base. -->
+  <arg name="robot_name" default="robot_1" />
+  <arg name="car_mode" default="mini_mec" />
+  <arg name="rplidar_mode" default="rplidar_A1_A2" />
+  <arg name="lidar_port" default="/dev/wheeltec_lidar" />
+  <arg name="controller_port" default="/dev/wheeltec_controller" />
+  <arg name="witmotion_port" default="/dev/witmotion_imu" />
+  <arg name="use_witmotion_imu" default="true" />
+  <arg name="run_amcl" default="true" />
+  <arg name="amcl_update_rate" default="2.0" />
+  <arg name="initial_pose_x" default="0.0" />
+  <arg name="initial_pose_y" default="0.0" />
+  <arg name="initial_pose_yaw" default="0.0" />
+  <arg name="tf_prefix" value="$(arg robot_name)/" />
+
+  <group ns="$(arg robot_name)">
+    <include file="$(find turn_on_wheeltec_robot)/launch/turn_on_wheeltec_robot.launch">
+      <arg name="navigation" value="false" />
+      <arg name="robot_name" value="$(arg robot_name)" />
+      <arg name="ns" value="/$(arg robot_name)" />
+      <arg name="tf_prefix" value="$(arg tf_prefix)" />
+      <arg name="car_mode" value="$(arg car_mode)" />
+      <arg name="controller_port" value="$(arg controller_port)" />
+      <arg name="witmotion_port" value="$(arg witmotion_port)" />
+      <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)" />
+      <arg name="enable_urdf" value="false" />
+      <arg name="map_topic" value="/map" />
+      <arg name="global_frame" value="map" />
+    </include>
+    <include file="$(find turn_on_wheeltec_robot)/launch/wheeltec_lidar.launch">
+      <arg name="tf_prefix" value="$(arg tf_prefix)" />
+      <arg name="rplidar_mode" value="$(arg rplidar_mode)" />
+      <arg name="lidar_port" value="$(arg lidar_port)" />
+    </include>
+    <include if="$(arg run_amcl)" file="$(find turn_on_wheeltec_robot)/launch/include/amcl.launch">
+      <arg name="scan_topic" value="amcl_scan" />
+      <arg name="use_map_topic" value="true" />
+      <arg name="tf_prefix" value="$(arg tf_prefix)" />
+      <arg name="map_topic" value="/map" />
+      <arg name="global_frame_id" value="map" />
+    </include>
+    <!-- Scan-gated updates; admit each fresh measurement even while stationary. -->
+    <param if="$(arg run_amcl)" name="amcl/update_min_d" value="0.0" />
+    <param if="$(arg run_amcl)" name="amcl/update_min_a" value="0.0" />
+    <param if="$(arg run_amcl)" name="amcl/resample_interval" value="1" />
+    <param if="$(arg run_amcl)" name="amcl/recovery_alpha_slow" value="0.001" />
+    <param if="$(arg run_amcl)" name="amcl/recovery_alpha_fast" value="0.2" />
+    <param if="$(arg run_amcl)" name="amcl/gui_publish_rate" value="2.0" />
+    <!-- Keep map->odom TF available between the measurement updates. -->
+    <param if="$(arg run_amcl)" name="amcl/transform_tolerance" value="1.2" />
+    <node if="$(arg run_amcl)" pkg="turn_on_wheeltec_robot" type="amcl_periodic_scan.py" name="amcl_periodic_scan" output="screen">
+      <param name="rate" value="$(arg amcl_update_rate)" />
+      <param name="max_scan_age" value="0.5" />
+    </node>
+    <node if="$(arg run_amcl)" pkg="turn_on_wheeltec_robot" type="pub_initial_pose.py" name="pub_initial_pose" output="screen">
+      <remap from="/initialpose" to="/$(arg robot_name)/initialpose" />
+      <param name="x" value="$(arg initial_pose_x)" />
+      <param name="y" value="$(arg initial_pose_y)" />
+      <param name="yaw" value="$(arg initial_pose_yaw)" />
+      <param name="frame_id" value="map" />
+    </node>
+  </group>
+</launch>

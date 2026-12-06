@@ -1,0 +1,14 @@
+<launch>
+  <!-- 雷达坐标系前缀：单机留空(laser)，多机填 robot_1/(robot_1/laser) -->
+  <arg name="frame_prefix" default=""/>
+  <!-- 雷达串口设备名，用 udev 固定别名，避免多机/多设备时 ttyUSB 顺序错乱 -->
+  <arg name="serial_port" default="/dev/wheeltec_lidar"/>
+  <arg name="serial_baudrate" default="115200"/>
+  <node name="rplidarNode"          pkg="rplidar_ros"  type="rplidarNode" output="screen">
+  <param name="serial_port"         type="string" value="$(arg serial_port)"/>
+  <param name="serial_baudrate"     type="int"    value="$(arg serial_baudrate)"/>
+  <param name="frame_id"            type="string" value="$(arg frame_prefix)laser"/>
+  <param name="inverted"            type="bool"   value="false"/>
+  <param name="angle_compensate"    type="bool"   value="true"/>
+  </node>
+</launch>

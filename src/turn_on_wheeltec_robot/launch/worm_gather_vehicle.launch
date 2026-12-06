@@ -1,0 +1,19 @@
+<launch>
+  <arg name="robot_name" default="robot_2" />
+  <arg name="run_amcl" default="false" />
+  <arg name="use_witmotion_imu" default="true" />
+  <arg name="initial_pose_x" default="0.0" />
+  <arg name="initial_pose_y" default="0.0" />
+  <arg name="initial_pose_yaw" default="0.0" />
+  <include file="$(find turn_on_wheeltec_robot)/launch/worm_gather_bringup.launch">
+    <arg name="robot_name" value="$(arg robot_name)" />
+    <arg name="run_amcl" value="$(arg run_amcl)" />
+    <arg name="use_witmotion_imu" value="$(arg use_witmotion_imu)" />
+    <arg name="initial_pose_x" value="$(arg initial_pose_x)" />
+    <arg name="initial_pose_y" value="$(arg initial_pose_y)" />
+    <arg name="initial_pose_yaw" value="$(arg initial_pose_yaw)" />
+  </include>
+  <include file="$(find wheeltec_robot_rc)/launch/nav_twist_bridge.launch">
+    <arg name="robot_name" value="$(arg robot_name)" />
+  </include>
+</launch>
