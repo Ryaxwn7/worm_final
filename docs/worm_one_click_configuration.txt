@@ -1,0 +1,53 @@
+worm1实验快照与新车一键配置（2026-12-06）
+
+车端仓库：https://github.com/Ryaxwn7/worm_final，worm1分支保存当前实验代码与参数。
+当前版本保持原实验控制器策略；本次不修改已识别的重规划重置问题、不调PID。
+
+当前主机 /home/bsrl-ubuntu/motion_planning_ws 中：
+  ./scripts/configure_worm_robot.sh 2 3
+输入一次车端SSH/sudo密码。密码只在当前进程中使用，不写进脚本或Git。
+
+在新电脑上也可使用保存的车端仓库作为移植源：
+  git clone -b worm1 git@github.com:Ryaxwn7/worm_final.git
+  cd worm_final
+  python3 -c 'import paramiko'    # 主机需安装 python3-paramiko
+  ./scripts/configure_worm_robot.sh 2 3
+
+目标车需已有自己的可建图worm_final和Melodic；这不是裸系统整车安装器。
+自动地址：wormN -> wheeltec@192.168.1.(140+N)，ROS命名为/robot_N。
+默认主机为192.168.1.100；变更时使用 --master-ip 实际主机IP。
+
+脚本自动完成：
+- 检查并补齐robot_localization、AMCL、map_server、pyserial依赖。
+- 备份后增量添加新IMU驱动、二维EKF、兼容旧位姿话题及速度桥接健康保护。
+- 保留旧EKF作为回退文件；旧模式用WORM_LEGACY_ODOMETRY=true。
+- 同步建图/定位集成入口、2Hz AMCL扫描触发、网络助手。
+- 设置每台车独立的robot_N和IP；保留自己的雷达、TF、底盘驱动和串口。
+- 修复pub_initial_pose.py执行权限，配置Wi-Fi省电关闭，不重连网络。
+- 编译新包，解析AMCL开启/关闭和桥接launch，核对原有launch/URDF校验和。
+- 不重启正在运行的ROS节点，不启动行驶，不开启导航桥接速度。
+- 备份在车端~/worm_backups，主机部署记录在analysis/worm_fleet_install。
+
+里程计系数默认按车保留，重复安装也不重置人工标定结果。
+worm1当前参考：x=0.978，y=0.860，wz正=0.723，负=0.719。
+如确认新车希望使用同一组系数作待标定初值，显式执行：
+  ./scripts/configure_worm_robot.sh 2 3 --scale-profile worm1
+这不是新车独立标定的替代品。不同雷达yaw、IMU安装TF、footprint、地图初始位姿必须逐车确认。
+IMU零偏由每台车启动后静止测量，不复制worm1的运行时零偏或动捕外参。
+
+配置后逐车测试（主机）：
+  ./scripts/robot_basic_menu.sh
+0选车 -> 1准备网络/master -> 9停止本车旧进程 -> 14仅启动硬件。
+车辆保持静止至少5秒让IMU校零；另一个主机终端执行：
+  ./scripts/check_worm_odometry.sh --robot-id 2
+换worm3时编号改3。核对融合就绪与唯一TF，再开键盘低速测试正反、左右、旋转。
+有本车匹配地图后：9停止 -> 10选地图 -> 6定位 -> RViz确认初始位姿与扫描 -> 7导航 -> 8人工开启速度。
+不要在多车间直接复制AMCL初始位姿，也不要同时运行建图和定位模式。
+
+车端直接启动原有硬件+关闭状态桥接入口（已存在worm_gather_vehicle.launch的车辆）：
+  cd ~/worm_final
+  ./start_gather_robot.sh run_amcl:=false
+主机菜单使用自己的分阶段入口，不要同时重复启动。
+
+Git分支说明：worm1是实验参考，worm2/worm3分别保存各车配置；避免把worm1整仓覆盖到其他车。
+一键配置只部署；每轮新车实测后再将该车代码提交到自己的分支。

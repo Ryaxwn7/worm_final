@@ -1,0 +1,18 @@
+<launch>
+  <!-- WORM_ODOMETRY_SELECTOR_V1: retain vendor legacy configuration verbatim. -->
+  <arg name="tf_prefix" default="" />
+  <arg name="is_cartographer" default="false" />
+  <arg name="use_legacy" default="$(optenv WORM_LEGACY_ODOMETRY false)" />
+  <group unless="$(arg is_cartographer)">
+    <group if="$(arg use_legacy)">
+      <param name="require_odometry_ready" value="false" />
+      <include file="$(find turn_on_wheeltec_robot)/launch/include/robot_pose_ekf_legacy.launch">
+        <arg name="tf_prefix" value="$(arg tf_prefix)" />
+        <arg name="is_cartographer" value="false" />
+      </include>
+    </group>
+    <include unless="$(arg use_legacy)" file="$(find worm_odometry)/launch/ekf.launch">
+      <arg name="tf_prefix" value="$(arg tf_prefix)" />
+    </include>
+  </group>
+</launch>
