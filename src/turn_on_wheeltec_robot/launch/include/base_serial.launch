@@ -1,4 +1,6 @@
 <launch>
+  <!-- WORM_ODOMETRY_SERIAL_V1 -->
+  <arg name="legacy_odometry" default="$(optenv WORM_LEGACY_ODOMETRY false)" />
   <!--打开节点wheeltec_robot，初始化串口等操作-->
   <!-- TF前缀：单机留空，多机填 robot_1/。节点需放在 <group ns="/robot_1"> 内实现话题隔离 -->
   <arg name="smoother"  default="false"/> <!-- 是否开启速度平滑功能 -->
@@ -19,10 +21,10 @@
     <param name="gyro_frame_id"      type="string" value="$(arg tf_prefix)gyro_link"/> 
 
     <!-- 里程计修正参数，对来自运动底盘的速度信息进行手动修正 -->
-    <param name="odom_x_scale"      type="double" value="1.0"/>
-    <param name="odom_y_scale"      type="double" value="1.0"/>
-    <param name="odom_z_scale_positive"      type="double" value="1.0"/>
-    <param name="odom_z_scale_negative"      type="double" value="1.0"/>
+    <param name="odom_x_scale"      type="double" value="0.978"/>
+    <param name="odom_y_scale"      type="double" value="0.86"/>
+    <param name="odom_z_scale_positive"      type="double" value="0.723"/>
+    <param name="odom_z_scale_negative"      type="double" value="0.719"/>
 
     <!-- 终端实时状态打印频率(Hz)，SSH调试用：1=每秒1行，0=关闭。内容含速度/里程/电压/对接传感器/机构指令/链路数据率 -->
     <param name="status_print_hz"   type="double" value="0.0"/>
@@ -38,7 +40,12 @@
   </node>
 
   <!-- 外置WitMotion协议IMU节点（my_minimal_nodes包）：读取串口发布 /imu 话题，坐标系与板载一致(gyro_link) -->
-  <node if="$(arg use_witmotion_imu)" pkg="my_minimal_nodes" type="my_minimal_nodes_node" name="witmotion_imu" output="screen" respawn="true">
+  <node if="$(eval arg('use_witmotion_imu') and arg('legacy_odometry'))" pkg="my_minimal_nodes" type="my_minimal_nodes_node" name="witmotion_imu" output="screen" respawn="true">
+    <param name="serial_port" type="string" value="$(arg witmotion_port)"/>
+    <param name="baud_rate"   type="int"    value="115200"/>
+    <param name="frame_id"    type="string" value="$(arg tf_prefix)gyro_link"/>
+  </node>
+  <node if="$(eval arg('use_witmotion_imu') and not arg('legacy_odometry'))" pkg="worm_odometry" type="witmotion_fresh.py" name="witmotion_imu" output="screen" respawn="true">
     <param name="serial_port" type="string" value="$(arg witmotion_port)"/>
     <param name="baud_rate"   type="int"    value="115200"/>
     <param name="frame_id"    type="string" value="$(arg tf_prefix)gyro_link"/>

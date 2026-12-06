@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Installed root-owned; accepts no caller-selected commands or paths.
+set -euo pipefail
+[[ $# -eq 0 ]] || exit 2
+[[ $EUID -eq 0 ]] || { echo 'Run the network installer once with sudo.' >&2; exit 1; }
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+command -v iw >/dev/null || { echo 'Missing iw; install the iw package.' >&2; exit 1; }
+found=0
+for path in /sys/class/net/*/wireless; do
+  [[ -d "$path" ]] || continue
+  iface="$(basename "$(dirname "$path")")"
+  # Disconnected or down Wi-Fi interfaces need no runtime adjustment.
+  [[ "$(cat "/sys/class/net/$iface/operstate")" == up ]] || continue
+  found=1
+  iw dev "$iface" set power_save off
+  state="$(iw dev "$iface" get power_save)"
+  [[ "$state" == *'Power save: off'* ]] || { echo "$iface: $state" >&2; exit 1; }
+  echo "[worm-network] $iface: $state"
+done
+[[ $found -eq 1 ]] || echo '[worm-network] No active Wi-Fi interface; check wired route if expected.'

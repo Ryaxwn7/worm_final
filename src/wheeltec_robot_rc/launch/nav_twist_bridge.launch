@@ -1,0 +1,16 @@
+<launch>
+  <arg name="robot_name" default="robot_1" />
+  <arg name="twist_topic" default="/$(arg robot_name)/nav_cmd_vel" />
+  <arg name="command_topic" default="/$(arg robot_name)/cmd_vel" />
+  <group ns="$(arg robot_name)">
+    <node pkg="wheeltec_robot_rc" type="nav_twist_to_command.py" name="nav_twist_bridge" output="screen">
+      <param name="twist_topic" value="$(arg twist_topic)" />
+      <param name="command_topic" value="$(arg command_topic)" />
+      <param name="enabled" value="false" />
+      <param name="command_timeout" value="0.5" />
+      <param name="max_linear_x" value="0.25" />
+      <param name="max_linear_y" value="0.25" />
+      <param name="max_angular_z" value="0.7" />
+    </node>
+  </group>
+</launch>
