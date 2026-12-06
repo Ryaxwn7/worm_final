@@ -28,10 +28,11 @@ worm1实验快照与新车一键配置（2026-12-06）
 - 不重启正在运行的ROS节点，不启动行驶，不开启导航桥接速度。
 - 备份在车端~/worm_backups，主机部署记录在analysis/worm_fleet_install。
 
-里程计系数默认按车保留，重复安装也不重置人工标定结果。
+按用户要求，车队默认统一采用worm1标定系数；重复安装也会重新写入这四个统一值。
+如以后需要保留某车独立标定，可显式使用 --scale-profile preserve。
 worm1当前参考：x=0.978，y=0.860，wz正=0.723，负=0.719。
-如确认新车希望使用同一组系数作待标定初值，显式执行：
-  ./scripts/configure_worm_robot.sh 2 3 --scale-profile worm1
+配置worm2～worm4并统一系数：
+  ./scripts/configure_worm_robot.sh 2 3 4 --scale-profile worm1
 这不是新车独立标定的替代品。不同雷达yaw、IMU安装TF、footprint、地图初始位姿必须逐车确认。
 IMU零偏由每台车启动后静止测量，不复制worm1的运行时零偏或动捕外参。
 

@@ -47,7 +47,7 @@ def main():
     p.add_argument('robots', type=int, nargs='+', choices=range(1, 7))
     p.add_argument('--master-ip', default='192.168.1.100')
     p.add_argument('--user', default='wheeltec')
-    p.add_argument('--scale-profile', choices=['preserve', 'worm1'], default='preserve')
+    p.add_argument('--scale-profile', choices=['preserve', 'worm1'], default='worm1')
     p.add_argument('--no-deps', action='store_true', help='skip dependency installation')
     p.add_argument('--output', type=Path, default=ROOT/'analysis/worm_fleet_install')
     args = p.parse_args()
