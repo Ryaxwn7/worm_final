@@ -1,4 +1,5 @@
 <launch>
+  <arg name="odometry_mode" default="$(optenv WORM_ODOMETRY_MODE wheel)" />
   <!-- WORM_ODOMETRY_SERIAL_V1 -->
   <arg name="legacy_odometry" default="$(optenv WORM_LEGACY_ODOMETRY false)" />
   <!--打开节点wheeltec_robot，初始化串口等操作-->
@@ -45,7 +46,7 @@
     <param name="baud_rate"   type="int"    value="115200"/>
     <param name="frame_id"    type="string" value="$(arg tf_prefix)gyro_link"/>
   </node>
-  <node if="$(eval arg('use_witmotion_imu') and not arg('legacy_odometry'))" pkg="worm_odometry" type="witmotion_fresh.py" name="witmotion_imu" output="screen" respawn="true">
+  <node if="$(eval arg('use_witmotion_imu') and not arg('legacy_odometry') and arg('odometry_mode') == 'wheel_imu')" pkg="worm_odometry" type="witmotion_fresh.py" name="witmotion_imu" output="screen" respawn="true">
     <param name="serial_port" type="string" value="$(arg witmotion_port)"/>
     <param name="baud_rate"   type="int"    value="115200"/>
     <param name="frame_id"    type="string" value="$(arg tf_prefix)gyro_link"/>

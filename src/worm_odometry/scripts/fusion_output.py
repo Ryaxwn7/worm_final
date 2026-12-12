@@ -23,13 +23,23 @@ class Output(object):
         self.base = rospy.get_param('~base_frame')
         self.vx_var = float(rospy.get_param('~vx_variance', .0004))
         self.vy_var = float(rospy.get_param('~vy_variance', .0016))
-        self.last = {'wheel': 0., 'gyro': 0., 'filter': 0.}
+        mode = rospy.get_param('~odometry_mode', 'wheel_imu')
+        if mode not in ('wheel', 'wheel_imu'):
+            raise ValueError('Unknown odometry mode: '+mode)
+        self.wheel_only = mode == 'wheel'
+        self.wz_var = float(rospy.get_param('~wz_variance', .0025))
+        if not finite([self.wz_var]) or self.wz_var <= 0:
+            raise ValueError('Invalid wheel yaw rate variance')
+        self.last = {'wheel': 0., 'filter': 0.}
+        if not self.wheel_only:
+            self.last['gyro'] = 0.
         self.wheel = rospy.Publisher('wheel_odom_for_fusion', Odometry, queue_size=1, tcp_nodelay=True)
         self.pose = rospy.Publisher('robot_pose_ekf/odom_combined', PoseWithCovarianceStamped, queue_size=1)
         self.ready = rospy.Publisher('odometry_ready', Bool, queue_size=1, latch=True)
         self.diag = rospy.Publisher('/diagnostics', DiagnosticArray, queue_size=2)
         rospy.Subscriber('odom', Odometry, self.on_wheel, queue_size=1, tcp_nodelay=True)
-        rospy.Subscriber('imu', Imu, self.on_imu, queue_size=1, tcp_nodelay=True)
+        if not self.wheel_only:
+            rospy.Subscriber('imu', Imu, self.on_imu, queue_size=1, tcp_nodelay=True)
         rospy.Subscriber('odometry/filtered', Odometry, self.on_filtered, queue_size=1, tcp_nodelay=True)
         self.ready.publish(Bool(data=False))
         rospy.Timer(rospy.Duration(.1), self.health)
@@ -52,6 +62,8 @@ class Output(object):
             output.twist.covariance[j] = 1e6
         output.twist.covariance[0] = self.vx_var
         output.twist.covariance[7] = self.vy_var*(2. if abs(v.linear.y) > .03 else 1.)
+        if self.wheel_only:
+            output.twist.covariance[35] = self.wz_var
         self.wheel.publish(output)
 
     def on_imu(self, msg):
@@ -76,7 +88,7 @@ class Output(object):
         status = DiagnosticStatus()
         status.name = rospy.get_name()+'/input_freshness'
         status.level = DiagnosticStatus.OK if ready else DiagnosticStatus.WARN
-        status.message = 'wheel+gyro+filter fresh' if ready else 'odometry not ready; missing/stale input'
+        status.message = ('wheel+filter fresh' if self.wheel_only else 'wheel+gyro+filter fresh') if ready else 'odometry not ready; missing/stale input'
         status.values = [KeyValue(key=key+'_age_s', value=str(value)) for key, value in sorted(ages.items())]
         out = DiagnosticArray();out.header.stamp = rospy.Time.now();out.status = [status]
         self.diag.publish(out)

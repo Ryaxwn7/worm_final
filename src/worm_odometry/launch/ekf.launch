@@ -1,10 +1,11 @@
 <launch>
   <!-- Include from inside the robot namespace. Only this EKF publishes odom TF. -->
+  <arg name="odometry_mode" default="$(optenv WORM_ODOMETRY_MODE wheel)" />
   <arg name="tf_prefix" default="robot_1/" />
   <arg name="publish_tf" default="true" />
   <param name="require_odometry_ready" value="true" />
-  <node pkg="robot_localization" type="ekf_localization_node" name="ekf_localization" output="screen">
-    <rosparam command="load" file="$(find worm_odometry)/config/ekf.yaml" />
+  <node pkg="robot_localization" type="ekf_localization_node" name="ekf_localization" clear_params="true" output="screen">
+    <rosparam command="load" file="$(eval find('worm_odometry') + '/config/' + {'wheel':'ekf_wheel', 'wheel_imu':'ekf'}[arg('odometry_mode')] + '.yaml')" />
     <param name="map_frame" value="map" />
     <param name="odom_frame" value="$(arg tf_prefix)odom_combined" />
     <param name="world_frame" value="$(arg tf_prefix)odom_combined" />
@@ -13,6 +14,8 @@
   </node>
   <node pkg="worm_odometry" type="fusion_output.py" name="fusion_output" output="screen">
     <param name="base_frame" value="$(arg tf_prefix)base_footprint" />
+    <param name="odometry_mode" value="$(arg odometry_mode)" />
+    <param name="wz_variance" value="0.0025" />
     <param name="vx_variance" value="0.0004" />
     <param name="vy_variance" value="0.0016" />
   </node>
